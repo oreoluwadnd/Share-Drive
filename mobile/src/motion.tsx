@@ -7,22 +7,23 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-na
 import { FONT } from './brand';
 import { T } from './theme';
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
 /** A ring that fills up to the score while the number counts up. */
 export function ScoreRing({ value, colors, word }: { value: number; colors: readonly [string, string]; word: string }) {
   const size = 220, stroke = 18;
   const r = (size - stroke) / 2, around = 2 * Math.PI * r;
   const progress = useRef(new Animated.Value(0)).current;
-  const [shown, setShown] = useState(0);
+  // Not Animated.createAnimatedComponent(Circle): Animated adds collapsable={false}, which the web
+  // version of react-native-svg puts on the <circle> tag, and React warns about it.
+  const [filled, setFilled] = useState(0);
 
   useEffect(() => {
-    const id = progress.addListener(({ value: v }) => setShown(Math.round(v)));
+    const id = progress.addListener(({ value: v }) => setFilled(v));
     Animated.timing(progress, { toValue: value, duration: 1200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
     return () => progress.removeListener(id);
   }, [progress, value]);
 
-  const offset = progress.interpolate({ inputRange: [0, 100], outputRange: [around, 0] });
+  const shown = Math.round(filled);
+  const offset = around * (1 - filled / 100);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
@@ -33,7 +34,7 @@ export function ScoreRing({ value, colors, word }: { value: number; colors: read
           </SvgGradient>
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={T.track} strokeWidth={stroke} fill="none" />
-        <AnimatedCircle
+        <Circle
           cx={size / 2} cy={size / 2} r={r} stroke="url(#ring)" strokeWidth={stroke} fill="none" strokeLinecap="round"
           strokeDasharray={`${around} ${around}`} strokeDashoffset={offset} transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
